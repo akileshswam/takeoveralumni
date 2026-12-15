@@ -1,6 +1,6 @@
 # Team Takeover Box Scores
 
-How Team Takeover alumni are doing in Division I men's (NCAAM) and women's (NCAAW) college basketball, so the social team can see each night who had a game worth posting about, and how every alumnus is doing this season.
+How Team Takeover alumni are doing in Division I men's (NCAAM) and women's (NCAAW) college basketball, the NBA and the NBA G League, so the social team can see each night who had a game worth posting about, and how every alumnus is doing this season.
 
 It's a cut-down copy of KLUTCH Box Scores: same layout, type and data pipeline, recolored from the Team Takeover logo and limited to alumni.
 
@@ -16,9 +16,21 @@ Then open http://localhost:4317. The only dependency is `@netlify/blobs`, which 
 
 ## Leagues
 
-The NCAAM / NCAAW switch in the top bar adds `league=ncaaw` to the URL. No `league` means NCAAM, so links from before NCAAW was added still work. Every page and API endpoint takes the same param, and the switch keeps the date. Each league has its own alumni rows, its own Leaderboard season log and its own "not on a D-I roster" list. Marks are stored by date and ESPN athlete id, which ESPN keeps unique across leagues.
+The NCAAM / NCAAW / NBA / G League switch in the top bar adds `league=ncaaw`, `league=nba` or `league=gleague` to the URL. No `league` means NCAAM, so links from before the other leagues were added still work. Every page and API endpoint takes the same param, and the switch keeps the date. Each league has its own alumni rows, its own Leaderboard season log and its own "not on a D-I roster" list. Marks are stored by date and ESPN athlete id, which ESPN keeps unique across leagues.
 
-Men's games are 2 halves and women's are 4 quarters, both read from each game.
+Men's college games are 2 halves; women's, NBA and G League games are 4 quarters, all read from each game. NBA and G League box scores have +/-, so the pro pages show it; college pages don't.
+
+### NBA and G League: call-ups and assignments
+
+Pro players move between the two leagues (call-ups, two-way deals, assignments), and ESPN uses the same athlete id in both. So the pro leagues work differently from college:
+
+- **Every game of the day is read**, not just tracked players' teams (at most about 15 per league per night). A tracked player is found by id wherever they play.
+- **Each pro player has a home league** in `alumni.csv` (`N` for NBA, `G` for G League). Home players are always listed, with "No game" / "Not in box score" when they have no line.
+- **The other league's players show up only when they actually play there**, tagged **CALL-UP** (a G League player in an NBA game) or **ASSIGNMENT** (an NBA player in a G League game). They also join that league's Leaderboard, with their games in it.
+- **NBA teams come from ESPN's 30 NBA rosters** (re-read every 5 minutes), so a trade shows up without editing the CSV. ESPN's G League rosters lag well behind who's actually playing (Trevor Keels plays for the Capital City Go-Go but isn't on its ESPN roster), so G League teams come from the CSV, and the Leaderboard uses each player's latest box score.
+- **Missing NBA players** get the reason from the NBA injury report when ESPN has one, since the NBA leaves injured players off the box score.
+- **Season totals**: the NBA counts regular season and playoffs, and matches ESPN's season stats exactly. ESPN doesn't publish G League season totals, so G League totals are summed from ESPN's G League box scores, Tip-Off Tournament included.
+- espn.com has no G League player pages, so every pro player links to their NBA player page (which exists for G League players too).
 
 ## Pages
 
@@ -40,8 +52,8 @@ Daniel Russell,M,,,The Potomac School,2025,not-d1,Still in high school
 ```
 
 - **Matching is by `espn_id` only, never by name.** Many alumni have common names, and a wrong id puts a stranger's stats on the site. The id is the number in the player's ESPN URL (`espn.com/mens-college-basketball/player/_/id/4873209/...`, or `womens-college-basketball` for women).
-- `league` is `M` (NCAAM) or `W` (NCAAW). A blank league means `M`.
-- `team_id` is ESPN's team id for that league (in the team URL, `espn.com/womens-college-basketball/team/_/id/150/duke-blue-devils`). It decides which games are pulled, so **it must be the player's current team**. Team ids are only unique within a league (Duke is 150 for both men and women), so always take a women's player's team id from the women's site.
+- `league` is `M` (NCAAM), `W` (NCAAW), `N` (NBA) or `G` (G League). A blank league means `M`. For pro players it's their home league: where they're listed every night.
+- `team_id` is ESPN's team id for that league (in the team URL, `espn.com/womens-college-basketball/team/_/id/150/duke-blue-devils`). It decides which games are pulled, so **it must be the player's current team**. Team ids are only unique within a league (Duke is 150 for both men and women; G League ids reuse NBA numbers), so always take a team id from that league's own ESPN pages. For NBA players the site looks the team up itself, so the CSV value is only a fallback.
 - `team` is the school name the site shows. `name` is for people reading the file: the site shows ESPN's spelling (Donovan Freeman shows as Donnie Freeman).
 - `status`:
   - `tracked`: on a D-I roster. Needs `espn_id` and `team_id`, and shows everywhere.
@@ -78,10 +90,12 @@ ESPN quirks that are handled:
 ### Leaderboard season log
 
 - Stores only alumni lines from their teams' games, as compact arrays: `[gameId, date, teamId, teamAbbr, started, min, pts, reb, oreb, dreb, ast, stl, blk, tov, pf, fgm, fga, tpm, tpa, ftm, fta]`.
+- College logs only fetch alumni-team games. NBA and G League logs read every game, so call-ups and assignments are never missed; a first build reads the whole season so far (about 400 NBA games by mid-December, around 10 seconds).
 - Each league has its own log. On Netlify it lives in Blobs as `ledger-{league}-{season}` (the log) and `board-{league}-{season}` (the season totals the page reads). Locally, and on Render, it's `data/ledger-{league}-{season}.json`.
 - Dates are walked directly from Oct 25 to Apr 15, because ESPN's college calendar stops at the end of the regular season.
 - Regular season (type 2) and postseason (type 3) games count. Canceled or postponed games, and games that never get a box score, are closed out once the day has passed and never fetched again.
-- `netlify/functions/update-leaderboard.mjs` runs every 15 minutes and adds newly finished games for both leagues within a time budget. On a first deploy, or after `alumni.csv` changes, `/api/leaderboard` starts the build itself, and the page says how many games are still loading.
+- `netlify/functions/update-leaderboard.mjs` runs every 15 minutes and adds newly finished games for all four leagues, 6 seconds each (Netlify stops a scheduled function at 30). A league that needs longer picks up where it left off on the next run.
+- A finished game ESPN never serves a summary for (a 404, seen in the G League) is closed out once its day has passed, like a game with no box score. On a first deploy, or after `alumni.csv` changes, `/api/leaderboard` starts the build itself, and the page says how many games are still loading.
 
 ## How fresh the numbers are
 
@@ -93,7 +107,7 @@ ESPN quirks that are handled:
 
 ## API
 
-All endpoints take `&league=ncaaw` (no league means NCAAM).
+All endpoints take `&league=ncaaw`, `&league=nba` or `&league=gleague` (no league means NCAAM).
 
 | Endpoint | What |
 |---|---|

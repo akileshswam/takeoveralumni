@@ -37,7 +37,7 @@ function teamRow(t, g) {
 function card(g) {
   // Before tip-off this is who's on each roster; after, who played and their points.
   const alumni = g.alumni.length
-    ? `<div class="gc-alumni">${K.badge(true)}<span>${g.alumni.map((c) => c.pts == null ? esc(c.name) : `${esc(c.name)} <b>${c.pts}</b>`).join(" · ")}</span></div>`
+    ? `<div class="gc-alumni">${K.badge(true)}<span>${g.alumni.map((c) => c.pts == null ? esc(c.name) : `${esc(c.name)} <b>${c.pts}</b>${K.visitTag(c.visit)}`).join(" · ")}</span></div>`
     : `<div class="gc-alumni muted">${g.state === "pre" ? "" : "No alumni played"}</div>`;
   return `<article class="gamecard">
     <a class="gc-main" href="${K.gameHref(g.id, state.date)}" aria-label="${esc(g.teams[0].name)} at ${esc(g.teams[1].name)}, box score">

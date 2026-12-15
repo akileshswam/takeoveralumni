@@ -31,7 +31,8 @@ const COLS = [
   { k: "fta", l: "FTM-A", t: "Free throws made-attempted", v: (p) => per(p, p.fta), show: (p) => split(p, p.ftm, p.fta) },
   { k: "ftp", l: "FT%", t: "Free throw percentage", v: (p) => pct(p.ftm, p.fta), f: fpct },
   { k: "ts", l: "TS%", t: "True shooting: PTS / (2 × (FGA + 0.44 × FTA))", v: (p) => pct(p.pts, 2 * (p.fga + 0.44 * p.fta)), f: fpct },
-];
+  { k: "pm", l: "+/-", t: "Plus/minus", v: (p) => per(p, p.pm), f: (v) => (v == null ? "–" : (v > 0 ? "+" : "") + (state.mode === "pg" ? v.toFixed(1) : String(Math.round(v)))), pro: true },
+].filter((c) => !c.pro || K.LEAGUE.pro); // college box scores have no +/-
 
 async function load() {
   if (!state.data) $("status").innerHTML = K.loading("Loading season stats…");
@@ -40,8 +41,8 @@ async function load() {
     state.data = data;
     const schools = [...new Set(data.players.map((p) => p.school))].sort();
     const keep = state.team;
-    $("team").innerHTML = `<option value="">All schools</option>` + schools.map((t) => `<option${t === keep ? " selected" : ""}>${esc(t)}</option>`).join("");
-    $("eyebrow").textContent = `${K.LEAGUE.label} · ${data.label} SEASON · ${data.games} ALUMNI TEAM GAMES`;
+    $("team").innerHTML = `<option value="">${K.LEAGUE.pro ? "All teams" : "All schools"}</option>` + schools.map((t) => `<option${t === keep ? " selected" : ""}>${esc(t)}</option>`).join("");
+    $("eyebrow").textContent = `${K.LEAGUE.label.toUpperCase()} · ${data.label} SEASON · ${data.games} ${K.LEAGUE.pro ? K.LEAGUE.label.toUpperCase() : "ALUMNI TEAM"} GAMES`;
     const when = data.updated ? `Updated ${new Date(data.updated).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET. ` : "";
     $("foot").textContent = `${when}Regular season and postseason games count. New games are added within about 15 minutes of the final buzzer.${data.waiting ? ` Still loading ${data.waiting} game${data.waiting === 1 ? "" : "s"}; refresh in a minute.` : ""}`;
     $("status").innerHTML = data.waiting && !data.games ? K.loading(`Building the season log: ${data.waiting} games still loading…`) : "";
@@ -64,7 +65,7 @@ function render() {
     // Players with no value (0 GP) always sit at the bottom, whichever way the column is sorted.
     .sort((a, b) => (a.v == null) - (b.v == null) || (a.v - b.v) * state.dir || b.p.gp - a.p.gp || a.p.name.localeCompare(b.p.name))
     .map((r) => r.p);
-  $("count").textContent = `${rows.length} of ${d.players.length} alumni on D-I rosters · ${d.players.filter((p) => p.gp).length} have played`;
+  $("count").textContent = `${rows.length} of ${d.players.length} alumni${K.LEAGUE.pro ? "" : " on D-I rosters"} · ${d.players.filter((p) => p.gp).length} have played`;
 
   const head = (c) => {
     const on = c.k === state.sortKey;
@@ -79,7 +80,7 @@ function render() {
     <td class="rank">${i + 1}</td>
     <td class="sticky"><div class="player">${K.shot({ ...p, alum: true }, "sm")}<div class="who">
       <button type="button" class="name namebtn" data-open="${esc(p.id)}" aria-expanded="${open}">${esc(p.name)}<svg class="chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-      <span class="meta">${K.badge(true)}<span class="sub">${esc(p.school)}${p.pos ? " · " + esc(p.pos) : ""}</span></span>
+      <span class="meta">${K.badge(true)}${K.visitTag(p.visit)}<span class="sub">${esc(p.school)}${p.pos ? " · " + esc(p.pos) : ""}</span></span>
     </div></div></td>
     ${COLS.map((c) => {
       const v = c.v(p);
@@ -110,13 +111,16 @@ function gameCell(c, g) {
     case "tpa": return `${g.tpm}-${g.tpa}`;
     case "fta": return `${g.ftm}-${g.fta}`;
     case "fgp": case "tpp": case "ftp": case "ts": return fpct(c.v({ ...g, gp: 1 }));
+    case "pm": return K.plusMinus(g.pm);
     default: return String(g[c.k]);
   }
 }
 
 function gameRows(p, span) {
   if (!p.last5?.length) return `<tr class="gl-row gl-last"><td></td><td class="sticky gl-who" colspan="${span - 1}">${p.teamGames === 0 ? "Their team hasn't played yet." : "Recent games are still loading. Refresh in a few minutes."}</td></tr>`;
-  const label = `<tr class="gl-label"><td></td><td class="sticky">Last ${p.last5.length} ${esc(p.school)} game${p.last5.length === 1 ? "" : "s"}</td><td colspan="${span - 2}"></td></tr>`;
+  // A call-up or assignment's rows are just the games they played in this league.
+  const what = p.visit ? `${K.LEAGUE.label} game${p.last5.length === 1 ? "" : "s"} played` : `${esc(p.school)} game${p.last5.length === 1 ? "" : "s"}`;
+  const label = `<tr class="gl-label"><td></td><td class="sticky">Last ${p.last5.length} ${what}</td><td colspan="${span - 2}"></td></tr>`;
   const rows = p.last5.map((g, i) => {
     const who = `<td class="rank"></td><td class="sticky gl-who">
       <span class="gl-date">${esc(gameDate(g.d))}</span>

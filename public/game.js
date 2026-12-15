@@ -23,7 +23,8 @@ const COLS = [
   { key: "tpp", label: "3P%", show: (r) => K.pct(r.tpm, r.tpa) },
   { key: "ft", label: "FTM-A", show: (r) => `${r.ftm}-${r.fta}` },
   { key: "ftp", label: "FT%", show: (r) => K.pct(r.ftm, r.fta) },
-];
+  { key: "pm", label: "+/-", show: (r) => K.plusMinus(r.pm), pro: true },
+].filter((c) => !c.pro || K.LEAGUE.pro); // college box scores have no +/-
 
 // Team stats tab, in the order ESPN's own team stats read.
 const TEAM_STATS = [
@@ -101,13 +102,14 @@ function renderHead() {
 function playerRow(p) {
   const name = `<div class="player">${K.shot(p, "sm")}<div class="who">
       <a class="name" href="${K.playerHref(p.id)}" target="_blank" rel="noopener">${esc(p.name)}</a>
-      <span class="meta">${p.alum ? K.badge(true) : ""}<span class="sub">${esc(p.pos)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}</span></span>
+      <span class="meta">${p.alum ? K.badge(true) : ""}${K.visitTag(p.visit)}<span class="sub">${esc(p.pos)}${p.jersey ? ` · #${esc(p.jersey)}` : ""}</span></span>
     </div></div>`;
   if (p.dnp) {
     return `<tr class="${p.alum ? "is-alum" : ""}"><td class="sticky">${name}</td><td class="dnp-reason" colspan="${COLS.length}">${esc(K.titleCase(p.reason))}</td></tr>`;
   }
   return `<tr class="${p.alum ? "is-alum" : ""}"><td class="sticky">${name}</td>${COLS.map((c) => {
-    return `<td class="num${c.key === "pts" ? " pts" : ""}">${esc(c.show ? c.show(p) : p[c.key])}</td>`;
+    const pm = c.key === "pm" ? (p.pm > 0 ? " pos" : p.pm < 0 ? " neg" : "") : "";
+    return `<td class="num${c.key === "pts" ? " pts" : ""}${pm}">${esc(c.show ? c.show(p) : p[c.key])}</td>`;
   }).join("")}</tr>`;
 }
 
@@ -115,7 +117,7 @@ function teamBox(t) {
   const sub = (label) => `<tr class="subhead"><th scope="rowgroup" class="sticky">${label}</th><td colspan="${COLS.length}"></td></tr>`;
   const tot = t.totals;
   const totals = tot ? `<tr class="totals"><th scope="row" class="sticky">Team totals</th>${COLS.map((c) => {
-    if (c.key === "min") return `<td class="num"></td>`;
+    if (c.key === "min" || c.key === "pm") return `<td class="num"></td>`;
     return `<td class="num${c.key === "pts" ? " pts" : ""}">${esc(c.show ? c.show(tot) : tot[c.key])}</td>`;
   }).join("")}</tr>` : "";
 

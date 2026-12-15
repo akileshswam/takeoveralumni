@@ -1,5 +1,6 @@
 # Team Takeover alumni. Men (league M) are from the program's 2022-2025 EYBL roster graphic (assets/team-takeover-rosters.webp) and its Where Are They Now graphic;
-# women (league W) are from the program's own list.
+# women (league W) are from the program's own list. N is the NBA and G the NBA G League: a pro player's league is their
+# home league, and a game in the other one shows as a call-up or assignment.
 # Matched by espn_id only, never by name. team_id is ESPN's team id for that league (ids are only unique within a league:
 # Duke is 150 for both men and women), so a row's league and team_id always go together.
 # status: tracked (on a D-I roster, shows everywhere) | not-d1 | not-found | done. Only "tracked" rows need espn_id and team_id.
@@ -74,3 +75,10 @@ Irianna Smoot,W,5457775,151,East Carolina,,tracked,ESPN spells it Irieanna Smoot
 Zoe Osby,W,5457632,2567,SMU,,tracked,Elizabeth Seton
 Reagan Edsell,W,5457759,256,James Madison,,tracked,John Handley
 Demi Gilliam,W,5457760,256,James Madison,,tracked,Paul VI
+Jalen Smith,N,4397189,4,Chicago Bulls,,tracked,"Baltimore, MD; Maryland"
+Josh Hart,N,3062679,18,New York Knicks,,tracked,"Silver Spring, MD; Villanova"
+Luka Garza,N,4277951,2,Boston Celtics,,tracked,"Washington, DC; Iowa"
+Jerami Grant,N,2991070,29,Memphis Grizzlies,,tracked,DeMatha; Syracuse
+Hunter Dickinson,G,4432180,6,Laketown Squadron,,tracked,"Alexandria, VA; Kansas. G League team ids reuse NBA numbers, so this 6 is the Squadron"
+Trevor Keels,G,4432645,4,Capital City Go-Go,,tracked,"Clinton, MD; Duke. Plays for the Go-Go although ESPN's rosters and profile don't list him there"
+Jamir Young,G,4433133,22,Coachella Valley Lakers,,tracked,"ESPN spells it Jahmir Young. Upper Marlboro, MD; Maryland"

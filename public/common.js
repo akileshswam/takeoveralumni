@@ -3,9 +3,13 @@ const K = (() => {
   const $ = (id) => document.getElementById(id);
   // The league comes from the URL and is set once per page load. No param means NCAAM, so links from
   // before NCAAW was added still work. Switching league is a plain link, which reloads the page.
+  // web is the league's espn.com path; pro leagues (NBA, G League) share ESPN athlete ids, headshots
+  // under the nba path and +/- in their box scores. roster names what a player is "not on".
   const LEAGUES = {
-    ncaam: { key: "ncaam", label: "NCAAM", slug: "mens-college-basketball" },
-    ncaaw: { key: "ncaaw", label: "NCAAW", slug: "womens-college-basketball" },
+    ncaam: { key: "ncaam", label: "NCAAM", web: "mens-college-basketball", heads: "mens-college-basketball", roster: "a D-I roster" },
+    ncaaw: { key: "ncaaw", label: "NCAAW", web: "womens-college-basketball", heads: "womens-college-basketball", roster: "a D-I roster" },
+    nba: { key: "nba", label: "NBA", web: "nba", heads: "nba", pro: true, roster: "an NBA roster" },
+    gleague: { key: "gleague", label: "G League", web: "nba-g-league", heads: "nba", pro: true, roster: "a G League roster" },
   };
   const LEAGUE = LEAGUES[new URL(location.href).searchParams.get("league")] || LEAGUES.ncaam;
   // Appended to our own links and API calls: "&league=ncaaw", or nothing for NCAAM.
@@ -25,7 +29,7 @@ const K = (() => {
   function seasonLabel(iso) {
     const [y, m] = iso.split("-").map(Number);
     const start = m >= 8 ? y : y - 1;
-    return `${LEAGUE.label} · ${start}-${String(start + 1).slice(2)} SEASON`;
+    return `${LEAGUE.label.toUpperCase()} · ${start}-${String(start + 1).slice(2)} SEASON`;
   }
   const longDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
   const shortDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -47,7 +51,7 @@ const K = (() => {
     renderLeagueSwitch();
   }
 
-  // NCAAM / NCAAW in the top bar. Each link keeps the date; from a game page it goes to that date's
+  // NCAAM / NCAAW / NBA / G League in the top bar. Each link keeps the date; from a game page it goes to that date's
   // Games page, since a game belongs to one league.
   function renderLeagueSwitch() {
     const box = document.getElementById("league-switch");
@@ -83,12 +87,17 @@ const K = (() => {
   const BOOKMARK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
   const EXTERNAL = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>';
 
-  const headshot = (id) => `https://a.espncdn.com/i/headshots/${LEAGUE.slug}/players/full/${id}.png`;
+  const headshot = (id) => `https://a.espncdn.com/i/headshots/${LEAGUE.heads}/players/full/${id}.png`;
   const shot = (p, cls = "") => `<div class="shot${p.alum ? " alum" : ""} ${cls}"><img src="${esc(p.headshot || headshot(p.id))}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${SILHOUETTE}'"></div>`;
   // The orange alumni badge; "TT" where space is tight.
   const badge = (short = false) => `<span class="badge" title="Team Takeover alumnus">${short ? "TT" : "TEAM TAKEOVER"}</span>`;
+  // Pro only: a G League player in an NBA game is a call-up; an NBA player in a G League game is on assignment.
+  const visitTag = (visit) => (visit ? `<span class="visit" title="${visit === "call-up" ? "G League player called up to the NBA" : "NBA player on assignment in the G League"}">${visit === "call-up" ? "CALL-UP" : "ASSIGNMENT"}</span>` : "");
+  // +/- with its sign, or a dash when the box score has none (college).
+  const plusMinus = (v) => (v == null ? "–" : v > 0 ? `+${v}` : String(v));
   const gameHref = (id, iso) => `game?id=${encodeURIComponent(id)}${iso ? `&date=${iso}` : ""}${lg()}`;
-  const playerHref = (id) => `https://www.espn.com/${LEAGUE.slug}/player/_/id/${encodeURIComponent(id)}`;
+  // espn.com has no G League player pages; every pro player's page lives under nba.
+  const playerHref = (id) => `https://www.espn.com/${LEAGUE.pro ? "nba" : LEAGUE.web}/player/_/id/${encodeURIComponent(id)}`;
   // A team's name, with its poll rank in front when it's in the top 25.
   const teamName = (t, key = "name") => `${t.rank ? `<span class="rk">${t.rank}</span> ` : ""}${esc(t[key])}`;
   const espnLink = (href, label = "ESPN") => `<a class="espn" href="${esc(href)}" target="_blank" rel="noopener">${label} ${EXTERNAL}</a>`;
@@ -100,7 +109,7 @@ const K = (() => {
   const emptyMark = (text) => `<div class="empty-mark"><img src="/img/team-takeover-logo.png" alt="" width="120" height="105"><p>${text}</p></div>`;
 
   const STATUS_LABEL = { "not-d1": "Not Division I", "not-found": "Not found", done: "Done playing", tracked: "Tracked" };
-  // "Alumni not on a D-I roster", shown at the bottom of the Players page and the Leaderboard so the
+  // "Alumni not on a D-I roster" (or NBA / G League roster), shown at the bottom of the Players page and the Leaderboard so the
   // list on the site always adds up to everyone in alumni.csv.
   function othersHtml(others) {
     if (!others?.length) return "";
@@ -113,6 +122,9 @@ const K = (() => {
 
   renderLeagueSwitch();
   applyLeagueToNav();
+  // Headings and labels that name the league's kind of team or roster.
+  for (const el of document.querySelectorAll("[data-roster]")) el.textContent = LEAGUE.roster;
+  for (const el of document.querySelectorAll("[data-team-word]")) el.textContent = LEAGUE.pro ? el.dataset.teamWord : el.textContent;
 
-  return { LEAGUE, lg, withLeague, $, esc, etToday, shiftDate, lastNight, compact, validIso, seasonLabel, longDate, shortDate, etTime, etDateOf, dateNav, setUrlParam, getJson, SILHOUETTE, BOOKMARK, EXTERNAL, headshot, shot, badge, gameHref, playerHref, teamName, espnLink, titleCase, pct, loading, emptyMark, othersHtml };
+  return { LEAGUE, lg, withLeague, visitTag, plusMinus, $, esc, etToday, shiftDate, lastNight, compact, validIso, seasonLabel, longDate, shortDate, etTime, etDateOf, dateNav, setUrlParam, getJson, SILHOUETTE, BOOKMARK, EXTERNAL, headshot, shot, badge, gameHref, playerHref, teamName, espnLink, titleCase, pct, loading, emptyMark, othersHtml };
 })();

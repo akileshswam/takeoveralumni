@@ -5,8 +5,10 @@ import { refresh } from "../../lib/ledger-blobs.mjs";
 import { LEAGUES } from "../../lib/core.mjs";
 
 export default async () => {
+  // Netlify stops a scheduled function at 30 seconds, so each of the four leagues gets 6. A league
+  // that needs longer (a first build) carries on where it left off 15 minutes later.
   for (const league of Object.keys(LEAGUES)) {
-    const board = await refresh(currentSeason(), 10000, league);
+    const board = await refresh(currentSeason(), 6000, league);
     console.log(`leaderboard ${league}: ${board.games} games, ${board.waiting} still waiting`);
   }
 };

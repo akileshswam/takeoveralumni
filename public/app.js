@@ -19,7 +19,8 @@ const COLS = [
   { key: "tpp", label: "3P%", title: "Three-point percentage", v: (r) => pctOf(r.tpm, r.tpa), show: (r) => K.pct(r.tpm, r.tpa) },
   { key: "ftm", label: "FTM-A", title: "Free throws made-attempted", show: (r) => `${r.ftm}-${r.fta}` },
   { key: "ftp", label: "FT%", title: "Free throw percentage", v: (r) => pctOf(r.ftm, r.fta), show: (r) => K.pct(r.ftm, r.fta) },
-];
+  { key: "pm", label: "+/-", title: "Plus/minus", show: (r) => K.plusMinus(r.pm), pro: true },
+].filter((c) => !c.pro || K.LEAGUE.pro); // college box scores have no +/-
 const valueOf = (c, r) => (c.v ? c.v(r) : r[c.key]);
 
 const state = {
@@ -139,7 +140,7 @@ function renderSchedule() {
 function who(r, short = false) {
   return `<div class="who">
     <a class="name" href="${K.playerHref(r.id)}" target="_blank" rel="noopener">${esc(r.name)}</a>
-    <span class="meta">${K.badge(short)}<span class="sub">${esc(r.school)}${r.pos ? " · " + esc(r.pos) : ""}${r.starter ? "" : " · Bench"}</span></span>
+    <span class="meta">${K.badge(short)}${K.visitTag(r.visit)}<span class="sub">${esc(r.school)}${r.pos ? " · " + esc(r.pos) : ""}${r.starter ? "" : " · Bench"}</span></span>
   </div>`;
 }
 function result(r) {
@@ -225,6 +226,7 @@ function render() {
         const cls = ["num"];
         if (c.key === "pts") cls.push("pts");
         if (c.key === state.sortKey) cls.push("on");
+        if (c.key === "pm") cls.push(r.pm > 0 ? "pos" : r.pm < 0 ? "neg" : "");
         return `<td class="${cls.join(" ")}">${esc(c.show ? c.show(r) : r[c.key])}</td>`;
       }).join("")}
       <td class="c">${markBtn(r)}</td>
